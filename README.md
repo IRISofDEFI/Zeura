@@ -14,9 +14,10 @@ The most common way people lose money on new tokens is a "rug pull": the creator
 2. **The locker** releases them to the creator only after the date they chose. Not earlier, not to anyone else, not even to Zeura. The creator can make a lock longer, never shorter.
 3. **The proof page** reads all of this from the chain, so buyers don't have to trust anyone's word.
 
-Zeura is more than a launcher in three ways:
+Zeura is more than a launcher in four ways:
 
 - **It checks any token.** Paste any token address and Zeura reads its code and its pool: is the liquidity locked, can someone make more tokens, block sellers, change fees or swap the code, and how much the top 10 wallets hold.
+- **The creator is on the record.** Buyers see whether the creator locked their own share, what they gave away to their community, and whether they pulled the liquidity out of their earlier launches.
 - **The proof travels.** Every token gets a share card for X and other apps, and a live badge any website can show. Both update as the lock runs down.
 - **It's built to move.** Each network is one settings file. Moving to another EVM network is a settings file and a deploy. See [Porting Zeura](docs/PORTING.md).
 
@@ -32,7 +33,7 @@ Zeura is more than a launcher in three ways:
    - **Name** and **Symbol**, like *Moon Cat* and *MCAT*
    - **Total supply**, or tap 1M, 100M, 1B or 1T
    - **Test ETH to start the pool**: this sets the starting price
-   - **You keep**: up to 20% of the supply for yourself. The rest goes into the pool
+   - **You keep**: up to 20% of the supply for yourself. The rest goes into the pool. Tick **Lock my share too** to lock it for as long as the liquidity
    - **Lock the liquidity for**: 1 month, 3 months, 6 months or 1 year
    - **Picture** (optional): your meme. PNG, JPEG, GIF or WebP. Zeura crops it square and shrinks it to 24 KB so it fits on the chain
    - **Description and links** (optional): a short line, a website and an X handle
@@ -60,6 +61,9 @@ Open any token from **Explore**, or paste any token address into **Check a token
 | Source code published | Whether anyone can read the code on the explorer |
 | Top 10 wallets hold | Their share of the supply, leaving out the pool, lockers and burned tokens |
 | Creator kept | How much of the supply the creator took at launch (Zeura tokens only) |
+| Creator's share locked | How much of that share is locked in the creator's name, and how much their wallet holds now (Zeura tokens only) |
+| Given to the community | What the creator sent out with Zeura's airdrop, if anything (Zeura tokens only) |
+| Creator's past launches | Their other Zeura launches, and on how many they took the liquidity out (Zeura tokens only) |
 
 Zeura finds these by reading the token's code for known functions and its storage for proxy settings. A function being present doesn't prove it will be misused, and a token can hide powers in ways this can't see, so treat the checks as a warning light, not a guarantee.
 
@@ -78,7 +82,15 @@ On a token's page, use **Trade**. Choose **Buy** or **Sell**, type an amount, an
 
 ### Manage your launches
 
-**My launches** lists every token your wallet launched. On a token's page you can make the lock longer, change the picture and links, and once the lock has ended, take the liquidity out. Buyers will see on the proof page that you did.
+**My launches** lists every token your wallet launched. On a token's page you can:
+
+- make the liquidity lock longer
+- **lock your share**: all of it or part, for 1 month to 1 year
+- **airdrop to your community**: paste up to 500 wallet addresses and pick how much each gets. Repeats, your own wallet and anything that isn't an address are left out for you
+- change the picture and links
+- once the lock has ended, take the liquidity out
+
+Buyers see all of it on the proof page.
 
 ### Getting test ETH
 
@@ -106,6 +118,8 @@ Next.js 16, React 19, TypeScript, Tailwind CSS 4, wagmi, viem and TanStack Query
 | `onchain/contracts/LiquidityLocker.sol` | Holds LP tokens until their unlock date |
 | `onchain/contracts/ZeuraToken.sol` | The token: fixed supply, no owner, no fees |
 | `onchain/contracts/ZeuraProfiles.sol` | Each token's picture, description and links, stored on the chain |
+| `onchain/contracts/ZeuraDrop.sol` | The creator's airdrops, sent and recorded in one transaction |
+| `src/components/creator-tools.tsx` | Locking the creator's share, and the airdrop form |
 | `src/chains/` | One settings file per network: contracts, exchange, explorer, price feed |
 | `src/lib/check.ts` | Finds a token's powers by reading its code |
 | `src/app/api/extra/`, `src/app/img/`, `src/app/badge/` | Top holders and published code, pictures, and the live badge |
@@ -165,6 +179,7 @@ The tests launch tokens on a real copy of Uniswap V2 built from Uniswap's own pu
    NEXT_PUBLIC_LOCKER=0x...
    NEXT_PUBLIC_LAUNCHER=0x...
    NEXT_PUBLIC_PROFILES=0x...
+   NEXT_PUBLIC_DROP=0x...
    ```
 
    Or, for good, put them in the network's file in `src/chains/`.

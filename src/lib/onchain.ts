@@ -13,6 +13,7 @@ export const TEST = here.testnet ? "test " : "";
 export const LAUNCHER = env(process.env.NEXT_PUBLIC_LAUNCHER) ?? here.contracts.launcher;
 export const LOCKER = env(process.env.NEXT_PUBLIC_LOCKER) ?? here.contracts.locker;
 export const PROFILES = env(process.env.NEXT_PUBLIC_PROFILES) ?? here.contracts.profiles;
+export const DROP = env(process.env.NEXT_PUBLIC_DROP) ?? here.contracts.drop;
 
 export const ROUTER = env(process.env.NEXT_PUBLIC_ROUTER) ?? here.dex.router;
 export const FACTORY = env(process.env.NEXT_PUBLIC_FACTORY) ?? here.dex.factory;
@@ -63,12 +64,16 @@ const REASONS: Record<string, string> = {
   NotOwner: "Only the wallet that launched this token can do that.",
   AlreadyWithdrawn: "This liquidity has already been taken out.",
   BadUnlockTime: "The new date must be later than the current one.",
-  NotTheCreator: "Only the wallet that launched this token can change its profile.",
+  NotTheCreator: "Only the wallet that launched this token can do that.",
   ImageTooBig: "That picture is too big. Try a smaller one.",
   NotAnImage: "Use a PNG, JPG, GIF or WebP picture.",
   DescriptionTooLong: "Keep the description to 280 characters.",
   BadWebsite: "The website must start with https:// and have no spaces.",
   BadXHandle: "Use the X username only: letters, numbers and _, without the @.",
+  NoWallets: "Add at least one wallet.",
+  TooManyWallets: "Send to at most 500 wallets at a time.",
+  ZeroAmount: "Each wallet needs to get more than nothing.",
+  BadWalletList: "Remove repeated wallets, and your own wallet, from the list.",
   ERC20InsufficientBalance: "You don't have that many tokens.",
   ERC20InsufficientAllowance: "Approve the tokens first.",
 };

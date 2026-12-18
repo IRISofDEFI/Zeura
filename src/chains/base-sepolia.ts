@@ -15,6 +15,7 @@ export const baseSepolia: ZeuraChain = {
     launcher: "0xfdecf9e5f93593abfc0bcb852837bb68be21756b",
     locker: "0xf072041463b4c0ffcd681f8c3353aa76ecb392fe",
     profiles: null,
+    drop: null,
   },
   explorer: { name: "Basescan", url: "https://sepolia.basescan.org" },
   blockscout: "https://base-sepolia.blockscout.com",

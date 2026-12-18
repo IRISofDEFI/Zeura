@@ -5,8 +5,8 @@ import { getBytecode, getStorageAt, readContracts } from "wagmi/actions";
 import { checks, OWNER, UPGRADE, powersIn, selectors, type Facts } from "@/lib/check";
 import { amount } from "@/lib/format";
 import { lockedPercent } from "@/lib/math";
-import { CHAIN, COIN, FACTORY, LOCKER, WETH, factoryAbi, ownerAbi, pairAbi } from "@/lib/onchain";
-import { lockerAbi } from "@/lib/abi";
+import { CHAIN, COIN, DROP, FACTORY, LAUNCHER, LOCKER, WETH, factoryAbi, ownerAbi, pairAbi } from "@/lib/onchain";
+import { dropAbi, launcherAbi, lockerAbi } from "@/lib/abi";
 import { chain, wagmi } from "@/lib/wagmi";
 import type { Launch } from "./use-zeura";
 
@@ -79,6 +79,59 @@ export function useTokenInfo(token: Address, enabled = true) {
   });
 }
 
+type Res = { status: string; result?: unknown }[];
+const read = async (contracts: unknown[]) =>
+  (contracts.length ? await readContracts(wagmi, { allowFailure: true, contracts: contracts as never }) : []) as Res;
+
+/** For a Zeura token: the creator's locked share, their wallet, their other launches and their airdrops. */
+async function creatorFacts(launch: Launch) {
+  const { token, creator } = launch;
+  const now = Math.floor(Date.now() / 1000);
+  const r = await read([
+    { address: LOCKER!, abi: lockerAbi, functionName: "locksOfToken", args: [token], chainId },
+    { address: LAUNCHER!, abi: launcherAbi, functionName: "launchesOf", args: [creator], chainId },
+    { address: token, abi: erc20Abi, functionName: "balanceOf", args: [creator], chainId },
+    ...(DROP ? [{ address: DROP, abi: dropAbi, functionName: "dropsOf", args: [token], chainId }] : []),
+  ]);
+  const lockIds = ok<readonly bigint[]>(r[0], []).slice(-50);
+  const launchIds = r[1]?.status === "success" ? (r[1].result as readonly bigint[]).filter((id) => id !== launch.id).slice(-30) : null;
+  const supply = Number(launch.supply) || 1;
+
+  // Locks of the token itself, in the creator's name, still running.
+  const locks = await read(lockIds.map((id) => ({ address: LOCKER!, abi: lockerAbi, functionName: "getLock", args: [id], chainId })));
+  let lockedAmount = 0n;
+  let until: number | null = null;
+  for (const l of locks) {
+    const v = ok<{ owner: Address; unlockAt: bigint | number; withdrawn: boolean; amount: bigint } | null>(l, null);
+    if (!v || v.withdrawn || Number(v.unlockAt) <= now || v.owner.toLowerCase() !== creator.toLowerCase()) continue;
+    lockedAmount += v.amount;
+    until = Math.max(until ?? 0, Number(v.unlockAt));
+  }
+  const share = (launch.supply * BigInt(launch.creatorShare)) / 100n;
+
+  // The creator's other launches: was the liquidity taken out?
+  let history: { others: number; pulled: number } | null = null;
+  if (launchIds) {
+    const others = await read(launchIds.map((id) => ({ address: LAUNCHER!, abi: launcherAbi, functionName: "getLaunch", args: [id], chainId })));
+    const theirLocks = await read(
+      others.filter((o) => o.status === "success").map((o) => ({ address: LOCKER!, abi: lockerAbi, functionName: "getLock", args: [(o.result as { lockId: bigint }).lockId], chainId })),
+    );
+    history = { others: launchIds.length, pulled: theirLocks.filter((l) => ok<{ withdrawn: boolean } | null>(l, null)?.withdrawn).length };
+  }
+
+  const drops = DROP ? ok<readonly { wallets: number; each: bigint }[]>(r[3], []) : [];
+  const wallets = drops.reduce((n, d) => n + Number(d.wallets), 0);
+  const given = drops.reduce((n, d) => n + d.each * BigInt(d.wallets), 0n);
+
+  return {
+    shareLocked: share > 0n ? (Number(lockedAmount) / Number(share)) * 100 : 0,
+    shareUntil: until,
+    creatorHolds: r[2]?.status === "success" ? (Number(r[2].result as bigint) / supply) * 100 : null,
+    history,
+    dropped: wallets ? { wallets, pct: (Number(given) / supply) * 100 } : null,
+  };
+}
+
 /** Everything a buyer should know, checked from the token's code, its pool and an explorer. */
 export function useChecks(token: Address, info: TokenInfo | null | undefined, launch: Launch | null | undefined, now: number) {
   const ready = info !== undefined && launch !== undefined;
@@ -121,7 +174,10 @@ export function useChecks(token: Address, info: TokenInfo | null | undefined, la
 
       const extra = (await fetch(`/api/extra/${token}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)) as { top10: number | null; published: boolean | null } | null;
 
+      const creator = launch && LOCKER && LAUNCHER ? await creatorFacts(launch) : null;
+
       return {
+        creator,
         powers: powersIn(code as Hex),
         owner: owner === null ? null : owner === zeroAddress ? ("none" as const) : owner,
         upgradeable,
@@ -133,11 +189,22 @@ export function useChecks(token: Address, info: TokenInfo | null | undefined, la
     },
   });
 
+  const { creator, ...found } = q.data ?? { creator: null };
   const facts: Facts | null = q.data
     ? {
-        ...q.data,
+        ...(found as Omit<NonNullable<typeof q.data>, "creator">),
         zeura: launch
-          ? { unlockAt: launch.lock.unlockAt, withdrawn: launch.lock.withdrawn, creatorShare: launch.creatorShare, supply: amount(launch.supply) }
+          ? {
+              unlockAt: launch.lock.unlockAt,
+              withdrawn: launch.lock.withdrawn,
+              creatorShare: launch.creatorShare,
+              supply: amount(launch.supply),
+              shareLocked: creator?.shareLocked ?? 0,
+              shareUntil: creator?.shareUntil ?? null,
+              creatorHolds: creator?.creatorHolds ?? null,
+              history: creator?.history ?? null,
+              dropped: creator?.dropped ?? null,
+            }
           : null,
         dex: CHAIN.dex.name,
         coin: COIN,

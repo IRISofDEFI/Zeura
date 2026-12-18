@@ -79,7 +79,22 @@ export type Check = { key: string; title: string; answer: string; tone: Tone; wh
 
 export type Facts = {
   /** Set for tokens Zeura launched: their code is known, and their lock is in Zeura's locker. */
-  zeura: null | { unlockAt: number; withdrawn: boolean; creatorShare: number; supply: string };
+  zeura: null | {
+    unlockAt: number;
+    withdrawn: boolean;
+    creatorShare: number;
+    supply: string;
+    /** How much of the creator's share is locked in their name, as a percent of that share. */
+    shareLocked: number;
+    /** When the longest of those locks ends, or null if there are none. */
+    shareUntil: number | null;
+    /** The creator's wallet's balance now, as a percent of the supply. Null if unknown. */
+    creatorHolds: number | null;
+    /** The creator's other Zeura launches, and how many of those had their liquidity taken out. Null if unknown. */
+    history: { others: number; pulled: number } | null;
+    /** What the creator gave away through Zeura's airdrops, or null if nothing. */
+    dropped: { wallets: number; pct: number } | null;
+  };
   /** Share of the pool's LP tokens nobody can pull out: burned, or in Zeura's locker. Null if there's no pool. */
   lockedPct: number | null;
   burnedPct: number;
@@ -203,7 +218,7 @@ export function checks(f: Facts, now: number): Check[] {
         : "Of the supply, not counting the pool, lockers or burned tokens. The more a few wallets hold, the harder they can crash the price by selling.",
   });
 
-  if (z)
+  if (z) {
     out.push({
       key: "kept",
       title: "Creator kept",
@@ -211,7 +226,51 @@ export function checks(f: Facts, now: number): Check[] {
       tone: z.creatorShare <= 10 ? "good" : "warn",
       why: `Of the ${z.supply} supply, at launch. The rest went into the pool.`,
     });
+    out.push(shareCheck(z));
+    if (z.dropped)
+      out.push({
+        key: "dropped",
+        title: "Given to the community",
+        answer: pct(z.dropped.pct),
+        tone: "good",
+        why: `The creator sent ${pct(z.dropped.pct)} of the supply to ${z.dropped.wallets} wallet${z.dropped.wallets === 1 ? "" : "s"} with Zeura's airdrop.`,
+      });
+    out.push(historyCheck(z.history));
+  }
   return out;
+}
+
+function shareCheck(z: NonNullable<Facts["zeura"]>): Check {
+  const holds =
+    z.creatorHolds === null ? "" :
+    z.creatorHolds < 0.005 ? " Their wallet holds none of the supply now." :
+    ` Their wallet holds ${pct(z.creatorHolds)} of the supply now, free to sell.`;
+  if (z.creatorShare === 0) return { key: "share", title: "Creator's share locked", answer: "Kept none", tone: "good", why: "The creator kept nothing at launch." + holds };
+  const locked = Math.min(100, z.shareLocked);
+  if (locked <= 0)
+    return { key: "share", title: "Creator's share locked", answer: "No", tone: "warn", why: "The creator can sell their share at any time." + holds };
+  return {
+    key: "share",
+    title: "Creator's share locked",
+    answer: pct(locked),
+    tone: locked >= 99 ? "good" : "warn",
+    why: `${pct(locked)} of the creator's share is locked in Zeura's locker${z.shareUntil ? ` until ${day(z.shareUntil)}` : ""}. Nobody can take it out before then.` + holds,
+  };
+}
+
+function historyCheck(h: NonNullable<Facts["zeura"]>["history"]): Check {
+  if (!h) return { key: "history", title: "Creator's past launches", answer: "Couldn't check", tone: "unknown", why: "The chain didn't answer. Try again later." };
+  if (h.others === 0) return { key: "history", title: "Creator's past launches", answer: "None", tone: "good", why: "This is the creator's first launch with Zeura." };
+  const n = `${h.others} other launch${h.others === 1 ? "" : "es"}`;
+  return {
+    key: "history",
+    title: "Creator's past launches",
+    answer: h.pulled ? `${h.pulled} pulled` : String(h.others),
+    tone: h.pulled ? "warn" : "good",
+    why: h.pulled
+      ? `${n} with Zeura. On ${h.pulled} of them the creator took the liquidity out once the lock ended.`
+      : `${n} with Zeura. The creator hasn't taken the liquidity out of any of them.`,
+  };
 }
 
 /** A score buyers can read at a glance: how many checks passed, ignoring ones we couldn't run. */

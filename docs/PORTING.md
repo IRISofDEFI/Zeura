@@ -17,16 +17,16 @@ You need a Uniswap V2-style exchange on that network: a factory that makes pools
    | `native` | The coin's symbol and its wrapped ERC-20 version (WETH or similar) |
    | `dex` | The exchange's name, factory and router |
    | `usdFeed` | Optional. A Chainlink feed of the coin's dollar price. Leave it out and prices show in the coin |
-   | `contracts` | All three `null` for now |
+   | `contracts` | All four `null` for now |
    | `explorer` | The block explorer's name and address |
    | `blockscout` | Optional. A Blockscout explorer, used for top holders and published code |
    | `faucet` | Optional. Where to get free test coins |
 
 2. **List it.** Add the new settings to `CHAINS` in `src/chains/index.ts`.
 3. **Pick it.** Put `NEXT_PUBLIC_CHAIN=monad-testnet` in `.env.local` and run `npm run dev`.
-4. **Deploy.** Open `http://localhost:3000/deploy`, connect a wallet with some of the network's coin, and click **Start**. It deploys the locker, then the launcher (with your factory and wrapped coin), then the profiles contract. You confirm each one in your wallet.
-5. **Save the addresses.** Put the three addresses the page shows into `contracts` in your settings file.
-6. **Verify the code** on the network's explorer or on Sourcify, so buyers can read it. The constructor arguments are: none for the locker; the factory, wrapped coin and locker for the launcher; the launcher for profiles.
+4. **Deploy.** Open `http://localhost:3000/deploy`, connect a wallet with some of the network's coin, and click **Start**. It deploys the locker, then the launcher (with your factory and wrapped coin), then the profiles and drop contracts. You confirm each one in your wallet.
+5. **Save the addresses.** Put the four addresses the page shows into `contracts` in your settings file.
+6. **Verify the code** on the network's explorer or on Sourcify, so buyers can read it. The constructor arguments are: none for the locker; the factory, wrapped coin and locker for the launcher; the launcher for profiles and for drops.
 7. **Deploy the site** with `NEXT_PUBLIC_CHAIN` set to your key, and `NEXT_PUBLIC_SITE_URL` set to its address.
 
 Things to check on the new network:
@@ -46,11 +46,12 @@ Stellar's smart contracts run on Soroban, which uses WebAssembly and Rust instea
 | Uniswap V2 | Soroswap, a Uniswap V2-style exchange on Soroban, with its own factory, router and pair contracts |
 | `ZeuraLauncher` | A Rust contract doing the same steps in one call: make the token, fill a Soroswap pair, lock the LP tokens, send the creator's share |
 | `LiquidityLocker` | A Rust contract with the same three rules: lock, extend only, withdraw after the date to the owner only |
+| `ZeuraDrop` | A Rust contract that checks the creator and sends to a list of addresses |
 | `ZeuraProfiles` | Contract storage instead of contract code. Soroban charges rent on storage, so pictures need to stay small or live in a content-addressed store with their hash on the chain |
 | Website | The same pages. Reads go through Soroban RPC, and wallets connect through Freighter or Stellar Wallets Kit instead of wagmi |
 | Token checks | Rewritten: Soroban tokens have a different shape, so the checks look at a token's admin and its contract's functions instead of EVM code |
 
-The work is mostly the three contracts in Rust and their tests, plus a new data layer in `src/components/use-zeura.ts`. The pages, the seal, the share card and the badge stay as they are.
+The work is mostly the contracts in Rust and their tests, plus a new data layer in `src/components/use-zeura.ts`. The pages, the seal, the share card and the badge stay as they are.
 
 ## Why this matters
 

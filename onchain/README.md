@@ -6,6 +6,7 @@
 | `LiquidityLocker` | Holds tokens until a set time. Only the lock's owner can take them, and only after that time |
 | `ZeuraToken` | A plain ERC-20 with a fixed supply. No owner, no minting, no fees, no blocklist |
 | `ZeuraProfiles` | Each token's picture, description, website and X handle. Only the token's creator can set them |
+| `ZeuraDrop` | Sends part of the creator's tokens to many wallets at once, and keeps a public record of it |
 
 None of them has an owner or an admin. Once deployed, nobody can change the rules, Zeura included.
 
@@ -39,6 +40,18 @@ The new token's address can be predicted before the launch, so someone could cre
 - **Text.** A description of up to 280 bytes. A website of up to 100 bytes that starts with `https://`, with no spaces, quotes or angle brackets. An X handle of 1 to 15 letters, numbers or underscores.
 - Sending an empty picture keeps the current one. `removeImage` clears it.
 
+## Drops
+
+`ZeuraDrop` lets a token's creator send the same amount to up to 500 wallets in one transaction, after approving it for the total. It records each drop, so the proof page can show how much the creator gave away.
+
+- Only the token's creator can use it, checked with the launcher, so nobody else can make a creator look generous.
+- Wallets must be listed from lowest to highest address. That proves there are no repeats without extra storage. The creator's own wallet is refused.
+- If any transfer fails, the whole drop is undone.
+
+## The creator's own share
+
+The locker accepts any token, not just LP tokens, so a creator can lock their share in it too, in their own name. The proof page counts only locks owned by the creator, and also shows how much the creator's wallet still holds, since anyone could lock tokens in the creator's name.
+
 ## Deployed on Base Sepolia
 
 | Contract | Address | Source code |
@@ -61,6 +74,7 @@ npm install
 npm test
 ```
 
+- **6 drop tests** cover sending and recording, the event, creator-only access, repeats and unsorted lists, empty and oversized drops, and a drop that fails as a whole.
 - **7 profile tests** cover a stored picture in each format, the size limit, refused SVG, keeping and removing a picture, creator-only access, bad links and the event.
 - **12 tests** run on a real Uniswap V2, built from Uniswap's published packages: launching, record keeping, every rejected setting, an early-created pool, buying and selling, and every locker rule.
 - **2 fuzz tests** try 500 random amounts, lock lengths, wait times and callers each, and check that nothing ever comes out early or to the wrong wallet.

@@ -6,12 +6,13 @@ const out = (file, body) => writeFileSync(new URL(`../../src/lib/${file}`, impor
 const launcher = read("ZeuraLauncher");
 const locker = read("LiquidityLocker");
 const profiles = read("ZeuraProfiles");
+const drop = read("ZeuraDrop");
 
 out(
   "abi.ts",
-  `export const launcherAbi = ${JSON.stringify(launcher.abi, null, 2)} as const;\n\nexport const lockerAbi = ${JSON.stringify(locker.abi, null, 2)} as const;\n\nexport const profilesAbi = ${JSON.stringify(profiles.abi, null, 2)} as const;\n`,
+  `export const launcherAbi = ${JSON.stringify(launcher.abi, null, 2)} as const;\n\nexport const lockerAbi = ${JSON.stringify(locker.abi, null, 2)} as const;\n\nexport const profilesAbi = ${JSON.stringify(profiles.abi, null, 2)} as const;\n\nexport const dropAbi = ${JSON.stringify(drop.abi, null, 2)} as const;\n`,
 );
 out(
   "bytecode.ts",
-  `export const launcherBytecode = "${launcher.bytecode}" as const;\nexport const lockerBytecode = "${locker.bytecode}" as const;\nexport const profilesBytecode = "${profiles.bytecode}" as const;\n`,
+  `export const launcherBytecode = "${launcher.bytecode}" as const;\nexport const lockerBytecode = "${locker.bytecode}" as const;\nexport const profilesBytecode = "${profiles.bytecode}" as const;\nexport const dropBytecode = "${drop.bytecode}" as const;\n`,
 );

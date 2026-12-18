@@ -8,9 +8,10 @@ import { lockerAbi, profilesAbi } from "@/lib/abi";
 import { tally } from "@/lib/check";
 import { ago, amount, cut, date, left, small, usd } from "@/lib/format";
 import { amountOut, parseAmount, priceImpact, priceInEth, withSlippage } from "@/lib/math";
-import { CHAIN, CODE, COIN, LAUNCHER, LOCKER, PROFILES, ROUTER, SCAN, WETH, routerAbi } from "@/lib/onchain";
+import { CHAIN, CODE, COIN, DROP, LAUNCHER, LOCKER, PROFILES, ROUTER, SCAN, WETH, routerAbi } from "@/lib/onchain";
 import { chain, wagmi } from "@/lib/wagmi";
 import { CopyButton, Retry, StepNote, ToneIcon } from "./bits";
+import { Airdrop, ShareLock } from "./creator-tools";
 import { sinceLaunch, wrap } from "@/lib/ui";
 import { facts, priceText, sealOf } from "./launch-card";
 import { Fig, TokenPic } from "./pic";
@@ -323,8 +324,10 @@ function CreatorPanel({ l, now }: { l: Launch; now: number }) {
   const { address } = useConnection();
   const steps = useSteps();
   const [sure, setSure] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [tool, setTool] = useState<"profile" | "lock" | "drop" | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const finish = (n: string | null) => { setTool(null); setNote(n); };
+  const open = (t: "profile" | "lock" | "drop") => { setTool(t); setNote(null); };
   if (!address || !isAddressEqual(address, l.creator) || !LOCKER) return null;
   const ended = now >= l.lock.unlockAt;
   const owner = isAddressEqual(address, l.lock.owner);
@@ -370,18 +373,26 @@ function CreatorPanel({ l, now }: { l: Launch; now: number }) {
         </>
       )}
       {l.lock.withdrawn && <p className="mt-3 text-[15px] text-mute">You took the liquidity out. Buyers can see that on this page.</p>}
-      {PROFILES && (
-        <div className="mt-6 border-t border-line pt-5">
-          {editing ? (
-            <ProfileEditor l={l} onDone={(ok) => { setEditing(false); setSaved(ok); }} />
-          ) : (
-            <button type="button" onClick={() => { setEditing(true); setSaved(false); }} className="min-h-12 w-full rounded-full border border-line font-semibold hover:border-lime">
-              {l.picture || l.about ? "Change the picture and links" : "Add a picture and links"}
-            </button>
-          )}
-          {saved && !editing && <p role="status" className="mt-3 rounded-2xl bg-raised px-4 py-3 text-[15px]">Saved. Buyers see it now.</p>}
-        </div>
-      )}
+      <div className="mt-6 border-t border-line pt-5">
+        {tool === "profile" ? (
+          <ProfileEditor l={l} onDone={(ok) => finish(ok ? "Saved. Buyers see it now." : null)} />
+        ) : tool === "lock" ? (
+          <ShareLock token={l.token} symbol={l.symbol} onDone={finish} />
+        ) : tool === "drop" ? (
+          <Airdrop token={l.token} symbol={l.symbol} creator={l.creator} onDone={finish} />
+        ) : (
+          <div className="grid gap-2">
+            <button type="button" onClick={() => open("lock")} className="min-h-12 w-full rounded-full border border-line font-semibold hover:border-lime">Lock your share</button>
+            {DROP && <button type="button" onClick={() => open("drop")} className="min-h-12 w-full rounded-full border border-line font-semibold hover:border-lime">Airdrop to your community</button>}
+            {PROFILES && (
+              <button type="button" onClick={() => open("profile")} className="min-h-12 w-full rounded-full border border-line font-semibold hover:border-lime">
+                {l.picture || l.about ? "Change the picture and links" : "Add a picture and links"}
+              </button>
+            )}
+          </div>
+        )}
+        {note && !tool && <p role="status" className="mt-3 rounded-2xl bg-raised px-4 py-3 text-[15px]">{note}</p>}
+      </div>
       <p className="mt-4 text-[14px]"><Link className="font-semibold text-lime underline-offset-4 hover:underline" href="/mine">All your launches</Link></p>
     </section>
   );

@@ -5,13 +5,13 @@ import { useConnection } from "wagmi";
 import { deployContract, waitForTransactionReceipt } from "wagmi/actions";
 import { wrap } from "@/lib/ui";
 import { WalletButton } from "@/components/wallet";
-import { launcherAbi, lockerAbi, profilesAbi } from "@/lib/abi";
-import { launcherBytecode, lockerBytecode, profilesBytecode } from "@/lib/bytecode";
-import { CHAIN, FACTORY, LAUNCHER, LOCKER, PROFILES, WETH, errorText } from "@/lib/onchain";
+import { dropAbi, launcherAbi, lockerAbi, profilesAbi } from "@/lib/abi";
+import { dropBytecode, launcherBytecode, lockerBytecode, profilesBytecode } from "@/lib/bytecode";
+import { CHAIN, DROP, FACTORY, LAUNCHER, LOCKER, PROFILES, WETH, errorText } from "@/lib/onchain";
 import { chain, wagmi } from "@/lib/wagmi";
 
-type Key = "locker" | "launcher" | "profiles";
-const NAMES: Record<Key, string> = { locker: "Liquidity locker", launcher: "Launcher", profiles: "Profiles (pictures and links)" };
+type Key = "locker" | "launcher" | "profiles" | "drop";
+const NAMES: Record<Key, string> = { locker: "Liquidity locker", launcher: "Launcher", profiles: "Profiles (pictures and links)", drop: "Airdrops" };
 
 /**
  * Deploys whichever of Zeura's contracts this chain doesn't have yet, from the connected wallet,
@@ -23,8 +23,8 @@ export function Deploy() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const have = { locker: made.locker ?? LOCKER, launcher: made.launcher ?? LAUNCHER, profiles: made.profiles ?? PROFILES };
-  const todo = (["locker", "launcher", "profiles"] as Key[]).filter((k) => !have[k]);
+  const have = { locker: made.locker ?? LOCKER, launcher: made.launcher ?? LAUNCHER, profiles: made.profiles ?? PROFILES, drop: made.drop ?? DROP };
+  const todo = (["locker", "launcher", "profiles", "drop"] as Key[]).filter((k) => !have[k]);
 
   async function wait(hash: Hash): Promise<Address> {
     setNote(`Waiting for ${CHAIN.name} to confirm…`);
@@ -41,7 +41,8 @@ export function Deploy() {
         const plan: { abi: Abi; bytecode: Hex; args?: unknown[] } =
           k === "locker" ? { abi: lockerAbi, bytecode: lockerBytecode }
           : k === "launcher" ? { abi: launcherAbi, bytecode: launcherBytecode, args: [FACTORY, WETH, got.locker ?? LOCKER] }
-          : { abi: profilesAbi, bytecode: profilesBytecode, args: [got.launcher ?? LAUNCHER] };
+          : k === "profiles" ? { abi: profilesAbi, bytecode: profilesBytecode, args: [got.launcher ?? LAUNCHER] }
+          : { abi: dropAbi, bytecode: dropBytecode, args: [got.launcher ?? LAUNCHER] };
         got[k] = await wait(await deployContract(wagmi, { ...plan, chainId: chain.id } as never));
         setMade({ ...got });
       }

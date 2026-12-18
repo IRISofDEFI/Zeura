@@ -62,13 +62,28 @@ describe("the checks buyers read", () => {
   });
 
   it("follows a Zeura token's lock through its life", () => {
-    const z = { unlockAt: 2_000, withdrawn: false, creatorShare: 5, supply: "1B" };
+    const z = { unlockAt: 2_000, withdrawn: false, creatorShare: 5, supply: "1B", shareLocked: 0, shareUntil: null, creatorHolds: 5, history: { others: 0, pulled: 0 }, dropped: null };
     const f = { ...base, zeura: z, burnedPct: 0 };
     assert.equal(find(f, "locked", 1_000).tone, "good");
     assert.equal(find(f, "locked", 2_000).answer, "Lock ended");
     assert.equal(find({ ...f, zeura: { ...z, withdrawn: true } }, "locked", 3_000).answer, "Taken out");
     assert.equal(find(f, "kept").answer, "5%");
     assert.equal(checks(f, 1_000).find((c) => c.key === "upgrade"), undefined); // known code, nothing to check
+  });
+
+  it("shows the creator's share, past launches and airdrops", () => {
+    const z = { unlockAt: 2_000, withdrawn: false, creatorShare: 10, supply: "1B", shareLocked: 0, shareUntil: null, creatorHolds: 10, history: { others: 0, pulled: 0 }, dropped: null };
+    const f = { ...base, zeura: z, burnedPct: 0 };
+    assert.equal(find(f, "share").answer, "No");
+    assert.match(find(f, "share").why, /holds 10% of the supply now/);
+    assert.equal(find({ ...f, zeura: { ...z, shareLocked: 100, shareUntil: 5_000 } }, "share").tone, "good");
+    assert.equal(find({ ...f, zeura: { ...z, shareLocked: 40, shareUntil: 5_000 } }, "share").tone, "warn");
+    assert.equal(find({ ...f, zeura: { ...z, creatorShare: 0 } }, "share").answer, "Kept none");
+    assert.equal(find(f, "history").answer, "None");
+    assert.equal(find({ ...f, zeura: { ...z, history: { others: 3, pulled: 1 } } }, "history").tone, "warn");
+    assert.equal(find({ ...f, zeura: { ...z, history: null } }, "history").tone, "unknown");
+    assert.equal(checks(f, 1_000).find((c) => c.key === "dropped"), undefined);
+    assert.equal(find({ ...f, zeura: { ...z, dropped: { wallets: 40, pct: 2 } } }, "dropped").answer, "2.0%");
   });
 
   it("doesn't count checks it couldn't run", () => {
