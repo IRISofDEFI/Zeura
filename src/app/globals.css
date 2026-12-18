@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+/* Zeura brand: lime, black, grey and off-white. Static, so every colour stays available. */
+@theme static {
+  --color-bg: #000000;
+  --color-panel: #111111;
+  --color-raised: #1a1a1a;
+  --color-line: #262626;
+  --color-ink: #f2f2f2;
+  --color-mute: #999999;
+  --color-lime: #ccff00;
+  --color-lime-up: #dcff4d;
+  --color-bad: #ff6b6b;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-gloock), Georgia, serif;
+}
+
+html {
+  color-scheme: dark;
+}
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+:focus-visible {
+  outline: 2px solid var(--color-lime);
+  outline-offset: 2px;
+}
+::selection {
+  background: var(--color-lime);
+  color: #000;
+}
+input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+}
