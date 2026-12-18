@@ -29,6 +29,13 @@ The new token's address can be predicted before the launch, so someone could cre
 - `withdraw` returns the tokens to the owner once the unlock time has passed. Anyone else, or any earlier attempt, is refused.
 - Locks can last at most 10 years, so a typing mistake can't lock tokens forever.
 
+## Deployed on Base Sepolia
+
+| Contract | Address | Source code |
+|---|---|---|
+| ZeuraLauncher | [`0xfdecf9e5f93593abfc0bcb852837bb68be21756b`](https://base-sepolia.blockscout.com/address/0xfdecf9e5f93593abfc0bcb852837bb68be21756b) | [Verified](https://sourcify.dev/server/repo-ui/84532/0xfdecf9e5f93593abfc0bcb852837bb68be21756b) |
+| LiquidityLocker | [`0xf072041463b4c0ffcd681f8c3353aa76ecb392fe`](https://base-sepolia.blockscout.com/address/0xf072041463b4c0ffcd681f8c3353aa76ecb392fe) | [Verified](https://sourcify.dev/server/repo-ui/84532/0xf072041463b4c0ffcd681f8c3353aa76ecb392fe) |
+
 ## Uniswap V2 on Base Sepolia
 
 | Contract | Address |

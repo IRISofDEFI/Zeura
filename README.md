@@ -90,7 +90,16 @@ npm test           # the website's sums
 npm run typecheck
 ```
 
-### Contracts
+### Live contracts
+
+On Base Sepolia. The source code of both is verified, so anyone can read it and check it matches.
+
+| Contract | Address | Source code |
+|---|---|---|
+| ZeuraLauncher | [`0xfdecf9e5f93593abfc0bcb852837bb68be21756b`](https://base-sepolia.blockscout.com/address/0xfdecf9e5f93593abfc0bcb852837bb68be21756b) | [Verified](https://sourcify.dev/server/repo-ui/84532/0xfdecf9e5f93593abfc0bcb852837bb68be21756b) |
+| LiquidityLocker | [`0xf072041463b4c0ffcd681f8c3353aa76ecb392fe`](https://base-sepolia.blockscout.com/address/0xf072041463b4c0ffcd681f8c3353aa76ecb392fe) | [Verified](https://sourcify.dev/server/repo-ui/84532/0xf072041463b4c0ffcd681f8c3353aa76ecb392fe) |
+
+### Test the contracts
 
 ```bash
 cd onchain
@@ -104,7 +113,7 @@ The tests launch tokens on a real copy of Uniswap V2 built from Uniswap's own pu
 
 1. Run `npm run dev` and open `http://localhost:3000/deploy`. This page only exists on your computer.
 2. Connect a wallet with Base Sepolia ETH and click **Start**. Confirm both contracts. Your wallet signs, so no private key is ever typed into a file.
-3. Put the addresses in `.env.local` and restart:
+3. The site uses Zeura's live contracts by default. To use yours instead, put their addresses in `.env.local` and restart:
 
    ```bash
    NEXT_PUBLIC_LOCKER=0x...

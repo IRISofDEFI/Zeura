@@ -2,9 +2,9 @@ import { BaseError, ContractFunctionRevertedError, parseAbi, type Address } from
 
 const env = (v: string | undefined) => (v && /^0x[0-9a-fA-F]{40}$/.test(v) ? (v as Address) : null);
 
-/** Zeura's own contracts. Set after deploying, or overridden for local testing. */
-export const LAUNCHER = env(process.env.NEXT_PUBLIC_LAUNCHER);
-export const LOCKER = env(process.env.NEXT_PUBLIC_LOCKER);
+/** Zeura's own contracts on Base Sepolia. The variables only override them for local testing. */
+export const LAUNCHER = env(process.env.NEXT_PUBLIC_LAUNCHER) ?? ("0xfdecf9e5f93593abfc0bcb852837bb68be21756b" as Address);
+export const LOCKER = env(process.env.NEXT_PUBLIC_LOCKER) ?? ("0xf072041463b4c0ffcd681f8c3353aa76ecb392fe" as Address);
 
 /** Uniswap V2 on Base Sepolia, and Base's WETH. */
 export const ROUTER = env(process.env.NEXT_PUBLIC_ROUTER) ?? ("0x1689E7B1F10000AE47eBfE339a4f69dECd19F602" as Address);
