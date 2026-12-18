@@ -1,34 +1,46 @@
 import type { Metadata, Viewport } from "next";
-import { Gloock, Inter } from "next/font/google";
+import { Gloock, Instrument_Sans } from "next/font/google";
+import Link from "next/link";
 import { Header } from "@/components/header";
+import { Logo } from "@/components/logo";
 import { Providers } from "@/components/providers";
+import { CHAIN, CODE, LAUNCHER, TEST } from "@/lib/onchain";
+import { wrap } from "@/lib/ui";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument" });
 const gloock = Gloock({ subsets: ["latin"], weight: "400", variable: "--font-gloock" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://zeura.vercel.app"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://zeura.vercel.app"),
   title: { default: "Zeura: launch it, lock it, prove it", template: "%s | Zeura" },
-  description: "Launch a token with its liquidity locked, and a public page that proves it. On Base Sepolia, with test ETH.",
+  description: `Launch a token with its liquidity locked, and check any token before you buy. On ${CHAIN.name}.`,
 };
 export const viewport: Viewport = { themeColor: "#000000" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${gloock.variable}`}>
-      <body className="flex min-h-dvh flex-col font-sans text-[15px] antialiased">
+    <html lang="en" className={`${instrument.variable} ${gloock.variable}`}>
+      <body className="flex min-h-dvh flex-col overflow-x-clip font-sans text-[16px] antialiased">
         <Providers>
           <Header />
-          <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 md:px-6">{children}</main>
+          <main className="flex w-full flex-1 flex-col">{children}</main>
         </Providers>
         <footer className="border-t border-line">
-          <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-1 px-4 py-5 text-[13px] text-mute md:px-6">
-            <span>Runs on Base Sepolia with test ETH. Nothing here has real value.</span>
-            <span>Not financial advice</span>
-            <a className="text-lime hover:underline md:ml-auto" href="https://github.com/IRISofDEFI/zeura" target="_blank" rel="noreferrer">
-              Code on GitHub
-            </a>
+          <div className={`${wrap} pb-10 pt-14`}>
+            <Link href="/" aria-label="Zeura home" className="block w-full max-w-[520px] text-ink">
+              <Logo className="h-auto w-full" />
+            </Link>
+            <div className="mt-10 flex flex-wrap justify-between gap-x-8 gap-y-3 border-t border-line pt-6 text-[14px] text-mute">
+              <p>
+                Runs on {CHAIN.name}
+                {TEST ? " with free test coins, so nothing here has real value" : ""}. Tested, not audited. Not financial advice.
+              </p>
+              <p className="flex flex-wrap gap-x-6 gap-y-2">
+                {LAUNCHER && <a className="hover:text-ink" href={`${CODE}/${LAUNCHER}#code`} target="_blank" rel="noreferrer">Contract code</a>}
+                <a className="hover:text-ink" href="https://github.com/IRISofDEFI/zeura" target="_blank" rel="noreferrer">GitHub</a>
+              </p>
+            </div>
           </div>
         </footer>
       </body>

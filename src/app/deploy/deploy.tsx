@@ -1,40 +1,51 @@
 "use client";
 import { useState } from "react";
-import type { Address, Hash } from "viem";
+import type { Abi, Address, Hash, Hex } from "viem";
 import { useConnection } from "wagmi";
 import { deployContract, waitForTransactionReceipt } from "wagmi/actions";
+import { wrap } from "@/lib/ui";
 import { WalletButton } from "@/components/wallet";
-import { launcherAbi, lockerAbi } from "@/lib/abi";
-import { launcherBytecode, lockerBytecode } from "@/lib/bytecode";
-import { FACTORY, WETH, errorText } from "@/lib/onchain";
+import { launcherAbi, lockerAbi, profilesAbi } from "@/lib/abi";
+import { launcherBytecode, lockerBytecode, profilesBytecode } from "@/lib/bytecode";
+import { CHAIN, FACTORY, LAUNCHER, LOCKER, PROFILES, WETH, errorText } from "@/lib/onchain";
 import { chain, wagmi } from "@/lib/wagmi";
 
-/** Deploys from the connected wallet, so its private key never leaves the wallet. */
+type Key = "locker" | "launcher" | "profiles";
+const NAMES: Record<Key, string> = { locker: "Liquidity locker", launcher: "Launcher", profiles: "Profiles (pictures and links)" };
+
+/**
+ * Deploys whichever of Zeura's contracts this chain doesn't have yet, from the connected wallet,
+ * so no private key is ever typed into a file. Only on `npm run dev`.
+ */
 export function Deploy() {
   const { address, chainId } = useConnection();
-  const [locker, setLocker] = useState<Address | null>(null);
-  const [launcher, setLauncher] = useState<Address | null>(null);
+  const [made, setMade] = useState<Partial<Record<Key, Address>>>({});
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function made(hash: Hash): Promise<Address> {
-    setNote("Waiting for Base to confirm…");
+  const have = { locker: made.locker ?? LOCKER, launcher: made.launcher ?? LAUNCHER, profiles: made.profiles ?? PROFILES };
+  const todo = (["locker", "launcher", "profiles"] as Key[]).filter((k) => !have[k]);
+
+  async function wait(hash: Hash): Promise<Address> {
+    setNote(`Waiting for ${CHAIN.name} to confirm…`);
     const r = await waitForTransactionReceipt(wagmi, { hash, chainId: chain.id });
     if (r.status !== "success" || !r.contractAddress) throw new Error("Deployment failed");
     return r.contractAddress;
   }
   async function go() {
     setBusy(true);
+    const got = { ...made };
     try {
-      let lk = locker; // kept, so a retry after a cancelled second step doesn't deploy it twice
-      if (!lk) {
-        setNote("Step 1 of 2: confirm the liquidity locker in your wallet.");
-        lk = await made(await deployContract(wagmi, { abi: lockerAbi, bytecode: lockerBytecode, chainId: chain.id }));
-        setLocker(lk);
+      for (const [i, k] of todo.entries()) {
+        setNote(`Step ${i + 1} of ${todo.length}: confirm the ${NAMES[k].toLowerCase()} in your wallet.`);
+        const plan: { abi: Abi; bytecode: Hex; args?: unknown[] } =
+          k === "locker" ? { abi: lockerAbi, bytecode: lockerBytecode }
+          : k === "launcher" ? { abi: launcherAbi, bytecode: launcherBytecode, args: [FACTORY, WETH, got.locker ?? LOCKER] }
+          : { abi: profilesAbi, bytecode: profilesBytecode, args: [got.launcher ?? LAUNCHER] };
+        got[k] = await wait(await deployContract(wagmi, { ...plan, chainId: chain.id } as never));
+        setMade({ ...got });
       }
-      setNote("Step 2 of 2: confirm the launcher in your wallet.");
-      setLauncher(await made(await deployContract(wagmi, { abi: launcherAbi, bytecode: launcherBytecode, args: [FACTORY, WETH, lk], chainId: chain.id })));
-      setNote("Done. Copy both addresses and send them to Claude.");
+      setNote(`Done. Put the new address${todo.length > 1 ? "es" : ""} in src/chains/${CHAIN.key}.ts, or send ${todo.length > 1 ? "them" : "it"} to Claude.`);
     } catch (e) {
       setNote(errorText(e));
     }
@@ -42,16 +53,26 @@ export function Deploy() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl py-10">
-      <h1 className="font-display text-4xl">Put Zeura on Base Sepolia</h1>
-      <p className="mb-5 mt-2 text-mute">Your wallet will ask you to confirm twice. It costs only test ETH. Neither contract has an owner, so nobody controls them after this.</p>
-      {!address || chainId !== chain.id ? <WalletButton wide /> : !launcher && (
-        <button type="button" disabled={busy} onClick={go} className="min-h-12 w-full rounded-full bg-lime font-semibold text-black hover:bg-lime-up disabled:opacity-60">{locker ? "Continue with step 2" : "Start"}</button>
-      )}
+    <div className={`${wrap} max-w-2xl py-12`}>
+      <h1 className="font-display text-5xl leading-none">Put Zeura on {CHAIN.name}</h1>
+      <p className="mb-6 mt-4 text-mute">
+        {todo.length
+          ? `Your wallet will ask you to confirm ${todo.length === 1 ? "once" : `${todo.length} times`}. None of these contracts has an owner, so nobody controls them after this.`
+          : "Every contract is in place on this chain."}
+      </p>
+      {todo.length > 0 && (!address || chainId !== chain.id ? <WalletButton wide /> : (
+        <button type="button" disabled={busy} onClick={go} className="min-h-14 w-full rounded-full bg-lime text-[17px] font-semibold text-black hover:bg-lime-up disabled:opacity-60">
+          Deploy {todo.map((k) => NAMES[k].split(" (")[0]!.toLowerCase()).join(", ")}
+        </button>
+      ))}
       <p role="status" className="mt-4">{note}</p>
-      <dl className="mt-4 space-y-3 break-all">
-        {locker && <div><dt className="text-mute">Liquidity locker</dt><dd id="locker">{locker}</dd></div>}
-        {launcher && <div><dt className="text-mute">Launcher</dt><dd id="launcher">{launcher}</dd></div>}
+      <dl className="mt-6 space-y-4 break-all border-t border-line pt-6">
+        {(Object.keys(NAMES) as Key[]).map((k) => (
+          <div key={k}>
+            <dt className="text-mute">{NAMES[k]}{made[k] ? " (new)" : ""}</dt>
+            <dd id={k} className="font-mono text-[15px]">{have[k] ?? "Not deployed yet"}</dd>
+          </div>
+        ))}
       </dl>
     </div>
   );

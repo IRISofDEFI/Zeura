@@ -1,21 +1,28 @@
 import { BaseError, ContractFunctionRevertedError, parseAbi, type Address } from "viem";
 
+import { here } from "@/chains";
+
 const env = (v: string | undefined) => (v && /^0x[0-9a-fA-F]{40}$/.test(v) ? (v as Address) : null);
 
-/** Zeura's own contracts on Base Sepolia. The variables only override them for local testing. */
-export const LAUNCHER = env(process.env.NEXT_PUBLIC_LAUNCHER) ?? ("0xfdecf9e5f93593abfc0bcb852837bb68be21756b" as Address);
-export const LOCKER = env(process.env.NEXT_PUBLIC_LOCKER) ?? ("0xf072041463b4c0ffcd681f8c3353aa76ecb392fe" as Address);
+/** The chain Zeura runs on. All of its settings live in src/chains. */
+export const CHAIN = here;
+export const COIN = here.native.symbol;
+export const TEST = here.testnet ? "test " : "";
 
-/** Uniswap V2 on Base Sepolia, and Base's WETH. */
-export const ROUTER = env(process.env.NEXT_PUBLIC_ROUTER) ?? ("0x1689E7B1F10000AE47eBfE339a4f69dECd19F602" as Address);
-export const FACTORY = env(process.env.NEXT_PUBLIC_FACTORY) ?? ("0x7Ae58f10f7849cA6F5fB71b7f45CB416c9204b1e" as Address);
-export const WETH = env(process.env.NEXT_PUBLIC_WETH) ?? ("0x4200000000000000000000000000000000000006" as Address);
-/** Chainlink ETH/USD on Base Sepolia, for showing dollar values. */
-export const ETH_USD = env(process.env.NEXT_PUBLIC_ETH_USD) ?? ("0x4aDC67696bA383F43DD60A9e78F2C97Fbbfc7cb1" as Address);
+// Zeura's contracts. The variables only override them, for testing against a local chain.
+export const LAUNCHER = env(process.env.NEXT_PUBLIC_LAUNCHER) ?? here.contracts.launcher;
+export const LOCKER = env(process.env.NEXT_PUBLIC_LOCKER) ?? here.contracts.locker;
+export const PROFILES = env(process.env.NEXT_PUBLIC_PROFILES) ?? here.contracts.profiles;
 
-export const SCAN = "https://sepolia.basescan.org";
-export const CODE = "https://base-sepolia.blockscout.com/address";
-export const FAUCET = "https://docs.base.org/get-started/get-funds";
+export const ROUTER = env(process.env.NEXT_PUBLIC_ROUTER) ?? here.dex.router;
+export const FACTORY = env(process.env.NEXT_PUBLIC_FACTORY) ?? here.dex.factory;
+export const WETH = env(process.env.NEXT_PUBLIC_WETH) ?? here.native.wrapped;
+export const USD_FEED = env(process.env.NEXT_PUBLIC_USD_FEED) ?? here.usdFeed ?? null;
+
+export const SCAN = here.explorer.url;
+/** Where verified source code can be read. */
+export const CODE = here.blockscout ? `${here.blockscout}/address` : `${SCAN}/address`;
+export const FAUCET = here.faucet;
 
 export const DAY = 86_400;
 export const LOCKS = [
@@ -32,6 +39,10 @@ export const pairAbi = parseAbi([
   "function balanceOf(address) view returns (uint256)",
 ]);
 
+export const factoryAbi = parseAbi(["function getPair(address, address) view returns (address)"]);
+
+export const ownerAbi = parseAbi(["function owner() view returns (address)"]);
+
 export const routerAbi = parseAbi([
   "function swapExactETHForTokens(uint256 amountOutMin, address[] path, address to, uint256 deadline) payable returns (uint256[] amounts)",
   "function swapExactTokensForETH(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline) returns (uint256[] amounts)",
@@ -46,12 +57,18 @@ const REASONS: Record<string, string> = {
   BadSupply: "The supply must be between 1,000 and 1 trillion tokens.",
   ShareTooHigh: "You can keep at most 20% of the supply.",
   BadLockTime: "Pick a lock between 1 month and 5 years.",
-  NotEnoughEth: "Put at least 0.0001 ETH into the pool.",
+  NotEnoughEth: `Put at least 0.0001 ${here.native.symbol} into the pool.`,
   NotAZeuraToken: "This token wasn't launched with Zeura.",
   StillLocked: "The liquidity is still locked.",
   NotOwner: "Only the wallet that launched this token can do that.",
   AlreadyWithdrawn: "This liquidity has already been taken out.",
   BadUnlockTime: "The new date must be later than the current one.",
+  NotTheCreator: "Only the wallet that launched this token can change its profile.",
+  ImageTooBig: "That picture is too big. Try a smaller one.",
+  NotAnImage: "Use a PNG, JPG, GIF or WebP picture.",
+  DescriptionTooLong: "Keep the description to 280 characters.",
+  BadWebsite: "The website must start with https:// and have no spaces.",
+  BadXHandle: "Use the X username only: letters, numbers and _, without the @.",
   ERC20InsufficientBalance: "You don't have that many tokens.",
   ERC20InsufficientAllowance: "Approve the tokens first.",
 };
@@ -69,7 +86,7 @@ export function errorText(e: unknown): string {
   if (/EXPIRED/.test(all)) return "That took too long. Try again.";
   if (/INSUFFICIENT_(INPUT|LIQUIDITY)/.test(all)) return "That amount is too small or too large for this pool.";
   if (/user rejected|user denied|UserRejected/i.test(all)) return "You cancelled it in your wallet.";
-  if (/insufficient funds|exceeds the balance/i.test(all)) return "Your wallet doesn't have enough test ETH for this and the network fee.";
+  if (/insufficient funds|exceeds the balance/i.test(all)) return `Your wallet doesn't have enough ${here.native.symbol} for this and the network fee.`;
   if (/already pending/i.test(all)) return "Your wallet has a request waiting. Open it to continue.";
   return name ? "The contract refused that." : "That didn't go through. Please try again.";
 }

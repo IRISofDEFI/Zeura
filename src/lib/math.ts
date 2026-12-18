@@ -13,9 +13,9 @@ export function amountOut(amountIn: bigint, reserveIn: bigint, reserveOut: bigin
 export const withSlippage = (amount: bigint, bps: bigint) => (amount * (10_000n - bps)) / 10_000n;
 
 /** Price of one whole token in ETH, as a number for display. */
-export function priceInEth(reserveToken: bigint, reserveEth: bigint): number {
+export function priceInEth(reserveToken: bigint, reserveEth: bigint, decimals = 18): number {
   if (reserveToken <= 0n) return 0;
-  return Number((reserveEth * WAD) / reserveToken) / 1e18;
+  return (Number((reserveEth * WAD) / reserveToken) / 1e18) * 10 ** (decimals - 18);
 }
 
 /** How much a trade moves the price, in percent. */

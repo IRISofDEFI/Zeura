@@ -5,6 +5,7 @@
 | `ZeuraLauncher` | Launches a token in one transaction: creates it, opens its Uniswap V2 pool, and locks every LP token for the creator |
 | `LiquidityLocker` | Holds tokens until a set time. Only the lock's owner can take them, and only after that time |
 | `ZeuraToken` | A plain ERC-20 with a fixed supply. No owner, no minting, no fees, no blocklist |
+| `ZeuraProfiles` | Each token's picture, description, website and X handle. Only the token's creator can set them |
 
 None of them has an owner or an admin. Once deployed, nobody can change the rules, Zeura included.
 
@@ -29,6 +30,15 @@ The new token's address can be predicted before the launch, so someone could cre
 - `withdraw` returns the tokens to the owner once the unlock time has passed. Anyone else, or any earlier attempt, is refused.
 - Locks can last at most 10 years, so a typing mistake can't lock tokens forever.
 
+## Profiles
+
+`ZeuraProfiles` asks the launcher who created a token, and only lets that wallet set its profile.
+
+- **The picture is stored on the chain.** Its bytes become the code of a small new contract, which costs much less than normal storage, and the site reads them back with `extcodecopy`. This is the method known as SSTORE2. Nobody, Zeura included, can take a picture down; the creator can only replace it or remove it from the profile.
+- **Size and type.** At most 24,000 bytes, which keeps it under the chain's contract size limit. The first bytes must be those of a PNG, JPEG, GIF or WebP. SVG is refused, since it can carry scripts. The website crops and shrinks pictures to fit before sending them.
+- **Text.** A description of up to 280 bytes. A website of up to 100 bytes that starts with `https://`, with no spaces, quotes or angle brackets. An X handle of 1 to 15 letters, numbers or underscores.
+- Sending an empty picture keeps the current one. `removeImage` clears it.
+
 ## Deployed on Base Sepolia
 
 | Contract | Address | Source code |
@@ -51,6 +61,7 @@ npm install
 npm test
 ```
 
+- **7 profile tests** cover a stored picture in each format, the size limit, refused SVG, keeping and removing a picture, creator-only access, bad links and the event.
 - **12 tests** run on a real Uniswap V2, built from Uniswap's published packages: launching, record keeping, every rejected setting, an early-created pool, buying and selling, and every locker rule.
 - **2 fuzz tests** try 500 random amounts, lock lengths, wait times and callers each, and check that nothing ever comes out early or to the wrong wallet.
 - Each important rule was broken on purpose to confirm a test fails when it should.

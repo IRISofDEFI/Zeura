@@ -1,26 +1,30 @@
 @import "tailwindcss";
 
-/* Zeura brand: lime, black, grey and off-white. Static, so every colour stays available. */
+/* Zeura brand: black, lime, ash and off-white. Static, so every colour stays available. */
 @theme static {
   --color-bg: #000000;
-  --color-panel: #111111;
-  --color-raised: #1a1a1a;
+  --color-panel: #0d0d0d;
+  --color-raised: #161616;
   --color-line: #262626;
   --color-ink: #f2f2f2;
   --color-mute: #999999;
+  --color-soft: #6b6b6b;
   --color-lime: #ccff00;
   --color-lime-up: #dcff4d;
+  --color-paper: #f2f2f2;
   --color-bad: #ff6b6b;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-gloock), Georgia, serif;
 }
 
 html {
   color-scheme: dark;
+  scroll-padding-top: 24px;
 }
 body {
   background: var(--color-bg);
   color: var(--color-ink);
+  font-feature-settings: "tnum";
 }
 :focus-visible {
   outline: 2px solid var(--color-lime);
@@ -32,4 +36,80 @@ body {
 }
 input[type="number"]::-webkit-inner-spin-button {
   appearance: none;
+}
+
+/* The soft lime light behind the home page's name and the top of each token page. */
+.glow {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(204 255 0 / 0.32), rgb(204 255 0 / 0.18) 45%, rgb(204 255 0 / 0.05) 75%, transparent);
+}
+.glow.breathe {
+  animation: breathe 9s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  to {
+    transform: scale(1.08) translate(-2%, 2%);
+  }
+}
+
+/* The seal's outer ring turns slowly. */
+.spin {
+  transform-origin: 200px 200px;
+  animation: spin 48s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.draw {
+  animation: draw 1.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes draw {
+  from {
+    stroke-dasharray: 0 9999;
+  }
+}
+
+/* The pulse around the lime dot at the end of the logo's swash. */
+.halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: halo 2.6s ease-out infinite;
+}
+@keyframes halo {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow.breathe,
+  .spin,
+  .draw,
+  .halo {
+    animation: none;
+  }
+}
+
+/* Small numbers: 0.0₅154 has its count of zeros set small and low. */
+.zeros {
+  font-family: var(--font-sans);
+  font-size: 0.55em;
+  font-weight: 600;
+  vertical-align: -0.12em;
+  margin-inline: 0.04em;
+}
+
+/* A glow that fades out well inside its box, for sections that clip it. */
+.glow.soft {
+  background: radial-gradient(closest-side, rgb(204 255 0 / 0.3), rgb(204 255 0 / 0.14) 30%, rgb(204 255 0 / 0.04) 50%, transparent 58%);
 }

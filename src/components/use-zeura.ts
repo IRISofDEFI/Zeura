@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { erc20Abi, zeroAddress, type Abi, type Address, type Hash, type TransactionReceipt } from "viem";
 import { useConnection } from "wagmi";
 import { getBalance, readContract, readContracts, simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
-import { launcherAbi, lockerAbi } from "@/lib/abi";
-import { ETH_USD, LAUNCHER, LOCKER, errorText, feedAbi, pairAbi, revertName } from "@/lib/onchain";
+import { launcherAbi, lockerAbi, profilesAbi } from "@/lib/abi";
+import { CHAIN, LAUNCHER, LOCKER, PROFILES, USD_FEED, errorText, feedAbi, pairAbi, revertName } from "@/lib/onchain";
 import { chain, wagmi } from "@/lib/wagmi";
 
 const chainId = chain.id;
@@ -29,6 +29,9 @@ export type Launch = {
   lpBurned: bigint;
   locked: bigint;
   lock: { owner: Address; unlockAt: number; withdrawn: boolean; amount: bigint };
+  /** Where the token's picture is stored, or null. Its URL is /img/<token>?v=<picture>. */
+  picture: Address | null;
+  about: { description: string; website: string; x: string } | null;
 };
 
 type Raw = Pick<Launch, "id" | "token" | "pair" | "creator" | "createdAt" | "creatorShare" | "supply" | "ethToPool" | "lockId">;
@@ -47,10 +50,12 @@ async function enrich(raw: Raw[]): Promise<Launch[]> {
     { address: l.pair, abi: pairAbi, functionName: "balanceOf", args: [zeroAddress] },
     { address: LOCKER, abi: lockerAbi, functionName: "totalLocked", args: [l.pair] },
     { address: LOCKER, abi: lockerAbi, functionName: "getLock", args: [l.lockId] },
+    ...(PROFILES ? [{ address: PROFILES, abi: profilesAbi, functionName: "getProfile", args: [l.token] }] : []),
   ]);
+  const per = PROFILES ? 9 : 8;
   const r = await readContracts(wagmi, { contracts: calls.map((c) => ({ ...c, chainId })) as never, allowFailure: true });
   return raw.map((l, i) => {
-    const at = (k: number) => r[i * 8 + k] as { status: string; result?: unknown };
+    const at = (k: number) => r[i * per + k] as { status: string; result?: unknown };
     const [r0, r1] = ok<readonly [bigint, bigint, number]>(at(2), [0n, 0n, 0]);
     const tokenFirst = ok<Address>(at(3), l.token).toLowerCase() === l.token.toLowerCase();
     const lock = ok<{ owner: Address; unlockAt: bigint | number; withdrawn: boolean; amount: bigint }>(at(7), {
@@ -66,8 +71,16 @@ async function enrich(raw: Raw[]): Promise<Launch[]> {
       lpBurned: ok(at(5), 0n),
       locked: ok(at(6), 0n),
       lock: { ...lock, unlockAt: Number(lock.unlockAt) },
+      ...profileOf(PROFILES ? at(8) : undefined),
     };
   });
+}
+
+function profileOf(r: { status: string; result?: unknown } | undefined): Pick<Launch, "picture" | "about"> {
+  const p = ok<{ image: Address; description: string; website: string; x: string } | null>(r, null);
+  if (!p) return { picture: null, about: null };
+  const about = p.description || p.website || p.x ? { description: p.description, website: p.website, x: p.x } : null;
+  return { picture: p.image === zeroAddress ? null : p.image, about };
 }
 
 const toRaw = (id: bigint, l: { token: Address; pair: Address; creator: Address; createdAt: bigint | number; creatorShare: number; supply: bigint; ethToPool: bigint; lockId: bigint }): Raw => ({
@@ -148,14 +161,15 @@ export function useFunds(token?: Address) {
   });
 }
 
-/** ETH in dollars, from Chainlink. */
+/** The chain's coin in dollars, from Chainlink, where the chain has a feed. */
 export function useEthUsd() {
   return useQuery({
     queryKey: ["ethusd"],
+    enabled: !!USD_FEED,
     refetchInterval: 60_000,
     staleTime: 60_000,
     queryFn: async () => {
-      const r = await readContract(wagmi, { address: ETH_USD, abi: feedAbi, functionName: "latestRoundData", chainId });
+      const r = await readContract(wagmi, { address: USD_FEED!, abi: feedAbi, functionName: "latestRoundData", chainId });
       return Number(r[1]) / 1e8;
     },
   });
@@ -204,7 +218,7 @@ export function useSteps() {
           }
         }
         hash = await writeContract(wagmi, call as never);
-        setState({ ...IDLE, busy: `${n}Waiting for Base to confirm…`, hash });
+        setState({ ...IDLE, busy: `${n}Waiting for ${CHAIN.name} to confirm…`, hash });
         receipt = await waitForTransactionReceipt(wagmi, { hash, chainId });
         if (receipt.status !== "success") throw new Error("Transaction failed");
       }

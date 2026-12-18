@@ -2,10 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useConnect, useConnection, useConnectors, useDisconnect, useSwitchChain } from "wagmi";
 import { cut } from "@/lib/format";
-import { errorText } from "@/lib/onchain";
+import { CHAIN, errorText } from "@/lib/onchain";
 import { chain } from "@/lib/wagmi";
 
-const main = "min-h-11 rounded-full bg-lime px-5 font-semibold text-black hover:bg-lime-up disabled:opacity-60";
+const main = "min-h-11 rounded-full px-5 text-[15px] font-semibold disabled:opacity-60";
+const look = (wide?: boolean) => (wide ? "w-full min-h-14 bg-lime text-black text-[17px] hover:bg-lime-up" : "border border-line hover:border-lime");
 
 export function WalletButton({ wide }: { wide?: boolean }) {
   const { address, isConnected, chainId } = useConnection();
@@ -27,8 +28,8 @@ export function WalletButton({ wide }: { wide?: boolean }) {
 
   if (isConnected && chainId !== chain.id) {
     return (
-      <button type="button" disabled={changing} onClick={() => change({ chainId: chain.id })} className={`${main} ${wide ? "w-full" : ""}`}>
-        Switch to Base Sepolia
+      <button type="button" disabled={changing} onClick={() => change({ chainId: chain.id })} className={`${main} ${look(wide)}`}>
+        Switch to {CHAIN.name}
       </button>
     );
   }
@@ -51,18 +52,23 @@ export function WalletButton({ wide }: { wide?: boolean }) {
           if (!isConnected && only && wallets.length === 1) pick(only);
           setOpen(!open);
         }}
-        className={isConnected ? "min-h-11 rounded-full border border-line bg-panel px-4 font-semibold hover:bg-raised" : `${main} ${wide ? "w-full" : ""}`}
+        className={isConnected ? "flex min-h-11 items-center gap-2.5 rounded-full border border-line bg-panel py-1.5 pl-1.5 pr-4 text-[15px] font-semibold hover:border-mute" : `${main} ${look(wide)}`}
       >
-        {isConnected && address ? cut(address) : isPending ? "Check your wallet…" : "Connect wallet"}
+        {isConnected && address ? (
+          <>
+            <span aria-hidden className="size-7 rounded-full bg-[conic-gradient(from_40deg,#ccff00,#5c7300,#ccff00)]" />
+            {cut(address)}
+          </>
+        ) : isPending ? "Check your wallet…" : wide ? "Connect wallet" : <>Connect<span className="hidden min-[400px]:inline"> wallet</span></>}
       </button>
       {open && !isPending && (
-        <div className={`absolute top-full z-40 mt-2 rounded-xl border border-line bg-panel p-2 shadow-2xl ${wide ? "inset-x-0" : "right-0 w-72"}`}>
+        <div className={`absolute top-full z-40 mt-2 rounded-3xl border border-line bg-panel p-2 shadow-2xl ${wide ? "inset-x-0" : "right-0 w-72"}`}>
           {isConnected ? (
-            <button type="button" onClick={() => { disconnect(); setOpen(false); }} className="min-h-11 w-full rounded-md px-3 text-left hover:bg-raised">Disconnect</button>
+            <button type="button" onClick={() => { disconnect(); setOpen(false); }} className="min-h-11 w-full rounded-2xl px-4 text-left hover:bg-raised">Disconnect</button>
           ) : wallets.length ? (
             <>
               {wallets.map((c) => (
-                <button key={c.uid} type="button" onClick={() => pick(c)} className="min-h-11 w-full rounded-md px-3 text-left font-semibold hover:bg-raised">
+                <button key={c.uid} type="button" onClick={() => pick(c)} className="min-h-11 w-full rounded-2xl px-4 text-left font-semibold hover:bg-raised">
                   {c.id === "injected" ? "Browser wallet" : c.name}
                 </button>
               ))}
